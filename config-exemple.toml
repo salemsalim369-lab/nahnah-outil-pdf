@@ -1,0 +1,90 @@
+# NAHNAH Outil PDF : configuration d'exemple (devis, factures, relevé de mesures).
+# Copie ce fichier sous le nom « config.toml » puis adapte-le à tes documents. Tout se règle ici, sans toucher au code.
+# Les calculs sont faits par le programme (nombres exacts), jamais par une IA.
+
+[general]
+ocr = true                     # essaie de lire les PDF scannés (demande Tesseract, voir le guide) ; false pour désactiver
+ocr_langue = "fra"             # langue de l'OCR (« fra » = français, « eng » = anglais)
+tolerance = "0.01"             # écart accepté (en euros) entre un total lu et un total recalculé
+taux_tva = [20, 10, 5.5, 2.1, 0]   # taux de TVA acceptés pour la vérification
+rangement = "{type}/{annee}/{client}"   # dossiers de classement : {type} {annee} {mois} {client} {numero}
+
+# ---------------------------------------------------------------- DEVIS
+[[types]]
+id = "devis"
+libelle = "Devis"
+mots_cles = ["devis"]          # le type est reconnu si ces mots sont dans le document
+mots_exclus = ["facture"]      # ... et qu'aucun de ceux-ci n'y est
+montants = ["total_ht", "tva", "total_ttc"]
+obligatoires = ["numero", "date", "client", "total_ttc"]   # signalés « à vérifier » s'ils manquent
+
+[types.champs]                 # un motif (expression régulière) par champ ; le texte entre parenthèses est le champ lu
+numero = '(?:devis|facture)\s*(?:n°|no|num[ée]ro)\s*:?\s*([A-Z0-9][A-Z0-9\-/]*)'
+date = 'Date\s*:?\s*(\d{1,2}[/.\-]\d{1,2}[/.\-]\d{2,4}|\d{4}-\d{2}-\d{2}|\d{1,2}\s+[A-Za-zéûè]+\s+\d{4})'
+client = 'Client\s*:\s*(.+)'
+total_ht = 'Total HT\s*:?\s*([\d\s.,]+?)\s*€'
+tva = 'TVA(?:\s*\([^)]*\))?\s*:?\s*([\d\s.,]+?)\s*€'
+total_ttc = 'Total TTC\s*:?\s*([\d\s.,]+?)\s*€'
+
+[types.en_tetes]               # mots qui repèrent chaque colonne du tableau (dans l'en-tête)
+designation = ["désignation", "designation", "description", "libellé"]
+quantite = ["qté", "qte", "quantité"]
+prix_unitaire = ["prix unitaire", "p.u", "pu ht"]
+total = ["total", "montant"]
+
+# ---------------------------------------------------------------- FACTURE (mêmes champs que le devis)
+[[types]]
+id = "facture"
+libelle = "Facture"
+mots_cles = ["facture"]
+mots_exclus = ["devis"]
+montants = ["total_ht", "tva", "total_ttc"]
+obligatoires = ["numero", "date", "client", "total_ttc"]
+# ligne_regex : repli si le PDF n'a pas de vrai tableau (une ligne de texte = « désignation quantité prix total »)
+ligne_regex = '(?P<designation>.+?)\s+(?P<quantite>\d+(?:[.,]\d+)?)\s+(?P<prix_unitaire>[\d\s.,]+?)\s*€?\s+(?P<total>[\d\s.,]+?)\s*€?$'
+
+[types.champs]
+numero = '(?:devis|facture)\s*(?:n°|no|num[ée]ro)\s*:?\s*([A-Z0-9][A-Z0-9\-/]*)'
+date = 'Date\s*:?\s*(\d{1,2}[/.\-]\d{1,2}[/.\-]\d{2,4}|\d{4}-\d{2}-\d{2}|\d{1,2}\s+[A-Za-zéûè]+\s+\d{4})'
+client = 'Client\s*:\s*(.+)'
+total_ht = 'Total HT\s*:?\s*([\d\s.,]+?)\s*€'
+tva = 'TVA(?:\s*\([^)]*\))?\s*:?\s*([\d\s.,]+?)\s*€'
+total_ttc = 'Total TTC\s*:?\s*([\d\s.,]+?)\s*€'
+
+[types.en_tetes]
+designation = ["désignation", "designation", "description", "libellé"]
+quantite = ["qté", "qte", "quantité"]
+prix_unitaire = ["prix unitaire", "p.u", "pu ht"]
+total = ["total", "montant"]
+
+# ---------------------------------------------------------------- RELEVÉ DE MESURES (exemple pour un plan ou un métré)
+# Montre comment contrôler des mesures : longueur × largeur = surface, et somme des surfaces = surface totale indiquée.
+[[types]]
+id = "releve"
+libelle = "Relevé de mesures"
+mots_cles = ["relevé de mesures"]
+montants = ["surface_totale"]
+controles = []                 # aucun des contrôles « facture » (lignes, HT, TVA, TTC) pour ce type
+rangement = "{type}/{annee}/{client}"
+
+[types.champs]
+numero = 'Relevé de mesures\s*(?:n°|no)\s*:?\s*([A-Z0-9][A-Z0-9\-/]*)'
+date = 'Date\s*:?\s*(\d{1,2}[/.\-]\d{1,2}[/.\-]\d{2,4})'
+client = 'Client\s*:\s*(.+)'
+surface_totale = 'Surface totale\s*:?\s*([\d\s.,]+?)\s*m'
+
+[types.en_tetes]
+designation = ["pièce", "piece", "zone"]
+longueur = ["longueur"]
+largeur = ["largeur"]
+surface = ["surface"]
+
+[[types.produits]]             # chaque ligne : longueur × largeur doit donner la surface
+facteurs = ["longueur", "largeur"]
+resultat = "surface"
+libelle = "longueur × largeur = surface"
+
+[[types.sommes]]               # la somme des surfaces doit donner la surface totale
+colonne = "surface"
+champ = "surface_totale"
+libelle = "Somme des surfaces = surface totale"
