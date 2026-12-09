@@ -1,0 +1,6 @@
+config.toml
+sorties/
+Classement/
+__pycache__/
+*.pyc
+.venv/
